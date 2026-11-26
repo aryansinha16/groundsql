@@ -1,0 +1,179 @@
+{
+  "model": "llama3.2:1b",
+  "cases": 15,
+  "execution_accuracy": 0.4,
+  "valid_sql_rate": 0.6,
+  "by_level": {
+    "easy": "4/4",
+    "hard": "1/5",
+    "medium": "1/6"
+  },
+  "repaired_and_passed": 0,
+  "results": [
+    {
+      "id": "q01",
+      "level": "easy",
+      "question": "How many customers are there?",
+      "passed": true,
+      "sql": "SELECT COUNT(*) FROM customers",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 2.25
+    },
+    {
+      "id": "q02",
+      "level": "easy",
+      "question": "How many customers are based in India?",
+      "passed": true,
+      "sql": "SELECT COUNT(*) \nFROM customers AS T1 \nWHERE country = 'India'",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 2.31
+    },
+    {
+      "id": "q03",
+      "level": "easy",
+      "question": "How many orders were cancelled?",
+      "passed": true,
+      "sql": "SELECT COUNT(*) \nFROM orders \nWHERE status = 'cancelled'",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 2.29
+    },
+    {
+      "id": "q04",
+      "level": "easy",
+      "question": "What is the most expensive product by list price?",
+      "passed": true,
+      "sql": "SELECT T1.product_name, T1.list_price\nFROM products AS T1\nORDER BY T1.list_price DESC\nLIMIT 1",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 2.32
+    },
+    {
+      "id": "q05",
+      "level": "medium",
+      "question": "How many products are in each category?",
+      "passed": true,
+      "sql": "SELECT \n    c.category_name, \n    COUNT(DISTINCT p.product_id) AS num_products_in_category\nFROM \n    categories c\nJOIN \n    products p ON c.category_id = p.category_id\nGROUP BY \n    c.category_name",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 2.48
+    },
+    {
+      "id": "q06",
+      "level": "medium",
+      "question": "How many orders came from each sales channel?",
+      "passed": false,
+      "sql": null,
+      "attempts": 3,
+      "repaired": false,
+      "error": "no valid query after 3 attempts",
+      "seconds": 7.83
+    },
+    {
+      "id": "q07",
+      "level": "medium",
+      "question": "What is the total revenue from delivered orders? Revenue is quantity times unit price.",
+      "passed": false,
+      "sql": null,
+      "attempts": 3,
+      "repaired": false,
+      "error": "no valid query after 3 attempts",
+      "seconds": 7.34
+    },
+    {
+      "id": "q08",
+      "level": "medium",
+      "question": "How many orders were placed in 2026?",
+      "passed": false,
+      "sql": null,
+      "attempts": 3,
+      "repaired": false,
+      "error": "no valid query after 3 attempts",
+      "seconds": 7.12
+    },
+    {
+      "id": "q09",
+      "level": "medium",
+      "question": "Which return reason is the most common, and how many returns have it?",
+      "passed": false,
+      "sql": null,
+      "attempts": 3,
+      "repaired": false,
+      "error": "no valid query after 3 attempts",
+      "seconds": 7.58
+    },
+    {
+      "id": "q10",
+      "level": "medium",
+      "question": "Which city has the most customers, and how many customers are there?",
+      "passed": false,
+      "sql": "SELECT C.city, COUNT(O.order_id) AS num_orders\nFROM customers C\nJOIN orders O ON C.customer_id = O.customer_id\nGROUP BY C.city\nORDER BY num_orders DESC\nLIMIT 1",
+      "attempts": 2,
+      "repaired": true,
+      "error": null,
+      "seconds": 4.92
+    },
+    {
+      "id": "q11",
+      "level": "hard",
+      "question": "What is the total revenue per category for delivered orders? Revenue is quantity times unit price.",
+      "passed": false,
+      "sql": "SELECT \n    c.category_name,\n    SUM(p.list_price * oi.quantity) AS total_revenue\nFROM \n    order_items oi\nJOIN \n    orders o ON oi.order_id = o.order_id\nJOIN \n    products p ON oi.product_id = p.product_id\nJOIN \n    categories c ON p.category_id = c.category_id\nWHERE \n    o.status = 'delivered'\nGROUP BY \n    c.category_name",
+      "attempts": 2,
+      "repaired": true,
+      "error": null,
+      "seconds": 5.29
+    },
+    {
+      "id": "q12",
+      "level": "hard",
+      "question": "Which 3 products have been returned the most times? Give their names.",
+      "passed": false,
+      "sql": null,
+      "attempts": 3,
+      "repaired": false,
+      "error": "no valid query after 3 attempts",
+      "seconds": 7.79
+    },
+    {
+      "id": "q13",
+      "level": "hard",
+      "question": "How many distinct customers from the United States have placed at least one order?",
+      "passed": true,
+      "sql": "SELECT COUNT(DISTINCT c.customer_id)\nFROM customers c\nJOIN orders o ON c.customer_id = o.customer_id\nWHERE c.country = 'United States'\nAND o.status IN ('delivered', 'shipped')",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 2.41
+    },
+    {
+      "id": "q14",
+      "level": "hard",
+      "question": "Which country generated the most revenue from delivered orders, and how much? Revenue is quantity times unit price.",
+      "passed": false,
+      "sql": null,
+      "attempts": 3,
+      "repaired": false,
+      "error": "no valid query after 3 attempts",
+      "seconds": 8.15
+    },
+    {
+      "id": "q15",
+      "level": "hard",
+      "question": "How many customers have not placed any order since 1 January 2026?",
+      "passed": false,
+      "sql": "SELECT COUNT(DISTINCT c.customer_id)\nFROM customers c\nWHERE c.signup_date IS NULL AND c.full_name != 'Unknown'\nAND c.city NOT IN (\n  SELECT city FROM orders WHERE order_date >= '2026-01-01'\n)",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 2.46
+    }
+  ]
+}

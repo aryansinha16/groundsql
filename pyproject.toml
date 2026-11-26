@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "groundsql"
+version = "0.1.0"
+description = "Schema-grounded, read-only Text-to-SQL agent with a repair loop, execution-accuracy evals and an MCP server. Zero runtime dependencies."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Aryan Sinha" }]
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["text-to-sql", "llm", "agents", "mcp", "sqlite", "evals"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Database",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+groundsql = "groundsql.cli:main"
+
+[tool.setuptools]
+packages = ["groundsql"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

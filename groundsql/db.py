@@ -1,0 +1,147 @@
+"""Read-only database access with layered SQL safety checks.
+
+Every query passes four gates before rows come back:
+
+1. Static check: exactly one statement, starting with SELECT or WITH, with no
+   write/DDL keywords outside string literals.
+2. The connection is opened with ``mode=ro``, so SQLite itself refuses writes.
+3. An authorizer callback allows only read actions, even if a write slipped
+   past the static check.
+4. ``EXPLAIN`` compiles the query first, so unknown tables or columns fail
+   fast with SQLite's own error message (which the agent feeds back to the
+   model for repair) instead of a half-run query.
+
+Execution is bounded by a wall-clock timeout and a row cap.
+"""
+
+from __future__ import annotations
+
+import pathlib
+import re
+import sqlite3
+import time
+from dataclasses import dataclass
+
+from .schema import Table, introspect, relevant_tables
+
+
+class SQLError(ValueError):
+    """The query is invalid or unsafe. The message is safe to show the model."""
+
+
+class UnsafeSQL(SQLError):
+    pass
+
+
+class InvalidSQL(SQLError):
+    pass
+
+
+_FORBIDDEN = re.compile(
+    r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|ATTACH|DETACH|PRAGMA|"
+    r"VACUUM|REINDEX|TRUNCATE|GRANT|REVOKE)\b",
+    re.IGNORECASE,
+)
+_LITERALS = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"")
+_COMMENTS = re.compile(r"--[^\n]*|/\*.*?\*/", re.DOTALL)
+
+_ALLOWED_ACTIONS = {
+    getattr(sqlite3, name)
+    for name in ("SQLITE_SELECT", "SQLITE_READ", "SQLITE_FUNCTION", "SQLITE_RECURSIVE")
+    if hasattr(sqlite3, name)
+}
+
+
+def clean_sql(sql: str) -> str:
+    """Strip comments and trailing semicolons."""
+    sql = _COMMENTS.sub(" ", sql).strip()
+    while sql.endswith(";"):
+        sql = sql[:-1].rstrip()
+    return sql
+
+
+def static_check(sql: str) -> str:
+    sql = clean_sql(sql)
+    if not sql:
+        raise InvalidSQL("empty query")
+    bare = _LITERALS.sub("''", sql)
+    if ";" in bare:
+        raise UnsafeSQL("only one statement is allowed")
+    first = bare.split(None, 1)[0].upper()
+    if first not in ("SELECT", "WITH"):
+        raise UnsafeSQL(f"only SELECT queries are allowed, got {first}")
+    m = _FORBIDDEN.search(bare)
+    if m:
+        raise UnsafeSQL(f"{m.group(1).upper()} is not allowed in a read-only query")
+    return sql
+
+
+@dataclass
+class Result:
+    sql: str
+    columns: list[str]
+    rows: list[tuple]
+    truncated: bool
+    elapsed_ms: float
+
+
+class Database:
+    def __init__(self, path: str | pathlib.Path, timeout_s: float = 5.0, max_rows: int = 200):
+        self.path = pathlib.Path(path)
+        if not self.path.exists():
+            raise FileNotFoundError(self.path)
+        uri = f"file:{self.path.resolve().as_posix()}?mode=ro"
+        self.conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
+        self.tables: dict[str, Table] = introspect(self.conn)
+        self.timeout_s = timeout_s
+        self.max_rows = max_rows
+        # Installed after introspection, which needs PRAGMA.
+        self.conn.set_authorizer(self._authorize)
+
+    @staticmethod
+    def _authorize(action, *_args):
+        return sqlite3.SQLITE_OK if action in _ALLOWED_ACTIONS else sqlite3.SQLITE_DENY
+
+    def close(self) -> None:
+        self.conn.close()
+
+    def relevant_tables(self, question: str, top_k: int = 4) -> list[Table]:
+        return relevant_tables(question, self.tables, top_k)
+
+    def schema_text(self, tables: list[Table] | None = None) -> str:
+        return "\n\n".join(t.render() for t in (tables or self.tables.values()))
+
+    def check(self, sql: str) -> str:
+        sql = static_check(sql)
+        try:
+            self.conn.execute("EXPLAIN " + sql)
+        except sqlite3.DatabaseError as e:
+            msg = str(e)
+            if "not authorized" in msg:
+                raise UnsafeSQL("query tried a non-read operation") from e
+            raise InvalidSQL(msg) from e
+        return sql
+
+    def run(self, sql: str) -> Result:
+        sql = self.check(sql)
+        deadline = time.monotonic() + self.timeout_s
+        self.conn.set_progress_handler(lambda: int(time.monotonic() > deadline), 10_000)
+        start = time.perf_counter()
+        try:
+            cur = self.conn.execute(sql)
+            rows = cur.fetchmany(self.max_rows + 1)
+        except sqlite3.OperationalError as e:
+            if "interrupted" in str(e):
+                raise InvalidSQL(f"query exceeded {self.timeout_s}s timeout") from e
+            raise InvalidSQL(str(e)) from e
+        finally:
+            self.conn.set_progress_handler(None, 0)
+        columns = [d[0] for d in cur.description or []]
+        truncated = len(rows) > self.max_rows
+        return Result(
+            sql=sql,
+            columns=columns,
+            rows=rows[: self.max_rows],
+            truncated=truncated,
+            elapsed_ms=(time.perf_counter() - start) * 1000,
+        )
