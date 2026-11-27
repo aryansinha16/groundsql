@@ -16,13 +16,13 @@ from typing import Any, TextIO
 
 from . import __version__
 from .agent import Agent, format_table
-from .db import Database, SQLError
+from .db import BaseDatabase, SQLError
 
 PROTOCOL_VERSION = "2025-06-18"
 
 
 class MCPServer:
-    def __init__(self, db: Database, agent: Agent | None = None):
+    def __init__(self, db: BaseDatabase, agent: Agent | None = None):
         self.db = db
         self.agent = agent
 
@@ -44,7 +44,7 @@ class MCPServer:
             },
             {
                 "name": "run_sql",
-                "description": "Run ONE read-only SQLite SELECT query and return the rows.",
+                "description": f"Run ONE read-only {self.db.dialect} SELECT query and return the rows.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {"sql": {"type": "string"}},

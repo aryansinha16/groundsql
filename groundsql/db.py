@@ -1,6 +1,6 @@
 """Read-only database access with layered SQL safety checks.
 
-Every query passes four gates before rows come back:
+Every query passes four gates before rows come back. On SQLite:
 
 1. Static check: exactly one statement, starting with SELECT or WITH, with no
    write/DDL keywords outside string literals.
@@ -10,6 +10,11 @@ Every query passes four gates before rows come back:
 4. ``EXPLAIN`` compiles the query first, so unknown tables or columns fail
    fast with SQLite's own error message (which the agent feeds back to the
    model for repair) instead of a half-run query.
+
+PostgreSQL gets the same shape (see ``postgres.py``): the static check plus a
+blocklist of side-effecting functions, a session that is read-only by default,
+every query inside a transaction that is always rolled back, and ``EXPLAIN``
+before execution.
 
 Execution is bounded by a wall-clock timeout and a row cap.
 """
@@ -38,9 +43,9 @@ class InvalidSQL(SQLError):
 
 
 _FORBIDDEN = re.compile(
-    r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|ATTACH|DETACH|PRAGMA|"
-    r"VACUUM|REINDEX|TRUNCATE|GRANT|REVOKE)\b",
-    re.IGNORECASE,
+    r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|ATTACH|DETACH|PRAGMA|"
+    r"VACUUM|REINDEX|TRUNCATE|GRANT|REVOKE|MERGE|INTO)\b",  # REPLACE INTO is caught by INTO;
+    re.IGNORECASE,                                          # replace() the function stays usable
 )
 _LITERALS = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"")
 _COMMENTS = re.compile(r"--[^\n]*|/\*.*?\*/", re.DOTALL)
@@ -60,7 +65,8 @@ def clean_sql(sql: str) -> str:
     return sql
 
 
-def static_check(sql: str) -> str:
+def static_check(sql: str, extra: re.Pattern | None = None) -> str:
+    """Reject anything but one read-only SELECT. ``extra`` adds a dialect's own blocklist."""
     sql = clean_sql(sql)
     if not sql:
         raise InvalidSQL("empty query")
@@ -70,9 +76,10 @@ def static_check(sql: str) -> str:
     first = bare.split(None, 1)[0].upper()
     if first not in ("SELECT", "WITH"):
         raise UnsafeSQL(f"only SELECT queries are allowed, got {first}")
-    m = _FORBIDDEN.search(bare)
-    if m:
-        raise UnsafeSQL(f"{m.group(1).upper()} is not allowed in a read-only query")
+    for pattern in (_FORBIDDEN, extra):
+        m = pattern.search(bare) if pattern else None
+        if m:
+            raise UnsafeSQL(f"{m.group(1).upper()} is not allowed in a read-only query")
     return sql
 
 
@@ -85,13 +92,50 @@ class Result:
     elapsed_ms: float
 
 
-class Database:
+class BaseDatabase:
+    """What the agent, the MCP server and the evals need from a database."""
+
+    dialect = "SQL"
+    tables: dict[str, Table]
+    timeout_s: float
+    max_rows: int
+
+    def relevant_tables(self, question: str, top_k: int = 4) -> list[Table]:
+        return relevant_tables(question, self.tables, top_k)
+
+    def schema_text(self, tables: list[Table] | None = None) -> str:
+        return "\n\n".join(t.render() for t in (tables or self.tables.values()))
+
+    def check(self, sql: str) -> str:
+        raise NotImplementedError
+
+    def run(self, sql: str) -> Result:
+        raise NotImplementedError
+
+    def close(self) -> None:
+        raise NotImplementedError
+
+    def _result(self, sql: str, columns: list[str], rows: list, start: float) -> Result:
+        return Result(
+            sql=sql,
+            columns=columns,
+            rows=[tuple(r) for r in rows[: self.max_rows]],
+            truncated=len(rows) > self.max_rows,
+            elapsed_ms=(time.perf_counter() - start) * 1000,
+        )
+
+
+class SQLiteDatabase(BaseDatabase):
+    dialect = "SQLite"
+
     def __init__(self, path: str | pathlib.Path, timeout_s: float = 5.0, max_rows: int = 200):
         self.path = pathlib.Path(path)
         if not self.path.exists():
             raise FileNotFoundError(self.path)
         uri = f"file:{self.path.resolve().as_posix()}?mode=ro"
         self.conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
+        # Real-world databases (Spider among them) hold text that is not valid UTF-8.
+        self.conn.text_factory = lambda b: b.decode("utf-8", errors="replace")
         self.tables: dict[str, Table] = introspect(self.conn)
         self.timeout_s = timeout_s
         self.max_rows = max_rows
@@ -104,12 +148,6 @@ class Database:
 
     def close(self) -> None:
         self.conn.close()
-
-    def relevant_tables(self, question: str, top_k: int = 4) -> list[Table]:
-        return relevant_tables(question, self.tables, top_k)
-
-    def schema_text(self, tables: list[Table] | None = None) -> str:
-        return "\n\n".join(t.render() for t in (tables or self.tables.values()))
 
     def check(self, sql: str) -> str:
         sql = static_check(sql)
@@ -136,12 +174,20 @@ class Database:
             raise InvalidSQL(str(e)) from e
         finally:
             self.conn.set_progress_handler(None, 0)
-        columns = [d[0] for d in cur.description or []]
-        truncated = len(rows) > self.max_rows
-        return Result(
-            sql=sql,
-            columns=columns,
-            rows=rows[: self.max_rows],
-            truncated=truncated,
-            elapsed_ms=(time.perf_counter() - start) * 1000,
-        )
+        return self._result(sql, [d[0] for d in cur.description or []], rows, start)
+
+
+# Backwards-compatible name: v0.1 had one SQLite-only Database class.
+Database = SQLiteDatabase
+
+
+def open_database(spec: str | pathlib.Path, **kwargs) -> BaseDatabase:
+    """A path (or sqlite:///path) opens SQLite; postgres:// or postgresql:// opens PostgreSQL."""
+    s = str(spec)
+    if s.startswith(("postgres://", "postgresql://")):
+        from .postgres import PostgresDatabase
+
+        return PostgresDatabase(s, **kwargs)
+    if s.startswith("sqlite:///"):
+        s = s[len("sqlite:///"):]
+    return SQLiteDatabase(s, **kwargs)

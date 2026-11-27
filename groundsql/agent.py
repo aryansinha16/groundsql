@@ -1,6 +1,6 @@
 """Question -> SQL -> rows, with schema grounding and a bounded repair loop.
 
-Design rule: the model writes SQL, SQLite computes every number. The answer is
+Design rule: the model writes SQL, the database computes every number. The answer is
 the result set itself, never a model-written summary of it.
 """
 
@@ -10,10 +10,10 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from .db import Database, Result, SQLError
+from .db import BaseDatabase, Result, SQLError
 from .llm import LLM
 
-SYSTEM_PROMPT = """You translate a question into ONE SQLite query.
+SYSTEM_PROMPT = """You translate a question into ONE {dialect} query.
 
 Rules:
 - Use only the tables and columns in the schema you are given. Never invent names.
@@ -84,7 +84,7 @@ class AgentError(RuntimeError):
 
 
 class Agent:
-    def __init__(self, db: Database, llm: LLM, max_repairs: int = 2, top_k: int = 4):
+    def __init__(self, db: BaseDatabase, llm: LLM, max_repairs: int = 2, top_k: int = 4):
         self.db = db
         self.llm = llm
         self.max_repairs = max_repairs
@@ -101,7 +101,7 @@ class Agent:
         }]
 
         for _ in range(self.max_repairs + 1):
-            reply = self.llm.complete(SYSTEM_PROMPT, messages)
+            reply = self.llm.complete(SYSTEM_PROMPT.format(dialect=self.db.dialect), messages)
             sql = extract_sql(reply)
             if sql is None:
                 answer.attempts.append(Attempt(sql=None, error="model said CANNOT_ANSWER"))
