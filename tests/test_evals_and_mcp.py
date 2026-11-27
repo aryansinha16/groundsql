@@ -8,7 +8,7 @@ from groundsql.evals import load_cases, run_eval, same_result
 from groundsql.llm import Scripted
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CASES = ROOT / "evals" / "questions.jsonl"
+CASES = ROOT / "groundsql" / "data" / "questions.jsonl"
 
 
 def test_same_result_ignores_order_and_float_noise():

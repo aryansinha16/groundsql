@@ -13,12 +13,15 @@ import pathlib
 import time
 from collections import Counter
 from dataclasses import dataclass
+from decimal import Decimal
 
 from .agent import Agent
-from .db import Database
+from .db import BaseDatabase, SQLError
 
 
 def _norm(value):
+    if isinstance(value, Decimal):  # PostgreSQL NUMERIC
+        value = float(value)
     if isinstance(value, float):
         return round(value, 2)
     return value
@@ -60,10 +63,15 @@ def load_cases(path: str | pathlib.Path) -> list[Case]:
 
 
 def run_eval(agent: Agent, cases: list[Case]) -> dict:
-    db: Database = agent.db
+    db: BaseDatabase = agent.db
     results = []
+    skipped = []
     for case in cases:
-        gold = db.run(case.gold).rows
+        try:
+            gold = db.run(case.gold).rows
+        except SQLError as e:  # a benchmark's own gold query can trip the safety gates
+            skipped.append({"id": case.id, "reason": f"gold query rejected: {e}"})
+            continue
         t0 = time.perf_counter()
         try:
             answer = agent.ask(case.question)
@@ -97,5 +105,6 @@ def run_eval(agent: Agent, cases: list[Case]) -> dict:
         "valid_sql_rate": round(sum(r["sql"] is not None for r in results) / n, 3) if n else 0.0,
         "by_level": {k: f"{sum(v)}/{len(v)}" for k, v in sorted(by_level.items())},
         "repaired_and_passed": sum(r["repaired"] and r["passed"] for r in results),
+        "skipped": skipped,
         "results": results,
     }
