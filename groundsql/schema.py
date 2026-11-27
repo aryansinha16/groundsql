@@ -18,6 +18,7 @@ class Column:
     type: str
     pk: bool = False
     samples: list[str] = field(default_factory=list)
+    complete: bool = False  # samples are every distinct value (a categorical column)
 
 
 @dataclass
@@ -41,11 +42,24 @@ class Table:
             if c.pk:
                 line += " PRIMARY KEY"
             if c.samples:
-                line += "  -- e.g. " + ", ".join(repr(s) for s in c.samples)
+                label = "one of" if c.complete else "e.g."
+                line += f"  -- {label} " + ", ".join(repr(s) for s in c.samples)
             lines.append(line)
         for fk in self.foreign_keys:
             lines.append(f"  FOREIGN KEY {fk.column} -> {fk.ref_table}.{fk.ref_column}")
         return "\n".join(lines)
+
+
+# A text column with at most this many distinct values is shown in full, most common
+# first: the model must see 'delivered' even when three arbitrary samples would miss it.
+CATEGORICAL_MAX = 10
+
+
+def pick_samples(column: Column, values: list, sample_values: int) -> None:
+    """``values`` are up to CATEGORICAL_MAX + 1 distinct values, most frequent first."""
+    column.complete = len(values) <= CATEGORICAL_MAX
+    keep = values if column.complete else values[:sample_values]
+    column.samples = [str(v)[:40] for v in keep]
 
 
 def _quote(identifier: str) -> str:
@@ -70,11 +84,11 @@ def introspect(conn: sqlite3.Connection, sample_values: int = 3) -> dict[str, Ta
             # Sample values ground the model on real spellings ('Electronics', 'shipped').
             if sample_values and ("CHAR" in column.type or column.type in ("TEXT", "")):
                 rows = conn.execute(
-                    f"SELECT DISTINCT {_quote(col)} FROM {q} "
-                    f"WHERE {_quote(col)} IS NOT NULL LIMIT ?",
-                    (sample_values,),
+                    f"SELECT {_quote(col)} FROM {q} WHERE {_quote(col)} IS NOT NULL "
+                    f"GROUP BY 1 ORDER BY COUNT(*) DESC, 1 LIMIT ?",
+                    (CATEGORICAL_MAX + 1,),
                 ).fetchall()
-                column.samples = [str(r[0])[:40] for r in rows]
+                pick_samples(column, [r[0] for r in rows], sample_values)
             columns.append(column)
         fks = [
             ForeignKey(column=r[3], ref_table=r[2], ref_column=r[4] or "rowid")

@@ -3,7 +3,7 @@
 A model is named with a provider prefix:
 
     ollama:llama3.2          local Ollama (OpenAI-compatible endpoint)
-    groq:llama-3.3-70b-versatile
+    groq:openai/gpt-oss-120b
     openai:gpt-4o-mini
     anthropic:claude-sonnet-4-6
 """
@@ -12,9 +12,12 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from typing import Protocol
+
+from . import __version__
 
 
 class LLM(Protocol):
@@ -27,20 +30,31 @@ class LLMError(RuntimeError):
     pass
 
 
-def _post(url: str, payload: dict, headers: dict, timeout: float) -> dict:
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", **headers},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.load(resp)
-    except urllib.error.HTTPError as e:
-        raise LLMError(f"{url} -> HTTP {e.code}: {e.read().decode(errors='replace')[:300]}") from e
-    except urllib.error.URLError as e:
-        raise LLMError(f"{url} unreachable: {e.reason}") from e
+def _post(url: str, payload: dict, headers: dict, timeout: float, retries: int = 6) -> dict:
+    body = json.dumps(payload).encode()
+    all_headers = {"Content-Type": "application/json",
+                   # Cloudflare-fronted APIs (Groq among them) reject urllib's default agent
+                   # with "error code: 1010".
+                   "User-Agent": f"groundsql/{__version__}", **headers}
+    for attempt in range(retries + 1):
+        req = urllib.request.Request(url, data=body, headers=all_headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.load(resp)
+        except urllib.error.HTTPError as e:
+            # Rate limits and overloads are worth waiting out; anything else is a real error.
+            if e.code in (429, 500, 502, 503, 529) and attempt < retries:
+                wait = e.headers.get("retry-after")
+                try:
+                    delay = min(float(wait), 60.0) if wait else 2.0 * 2 ** attempt
+                except ValueError:
+                    delay = 2.0 * 2 ** attempt
+                time.sleep(delay)
+                continue
+            raise LLMError(f"{url} -> HTTP {e.code}: {e.read().decode(errors='replace')[:300]}") from e
+        except urllib.error.URLError as e:
+            raise LLMError(f"{url} unreachable: {e.reason}") from e
+    raise LLMError(f"{url}: gave up after {retries} retries")  # pragma: no cover
 
 
 class OpenAICompatible:

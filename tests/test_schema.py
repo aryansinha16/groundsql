@@ -29,3 +29,12 @@ def test_retrieval_uses_sample_values(db):
 
 def test_retrieval_falls_back_to_full_schema_when_nothing_matches(db):
     assert len(relevant_tables("zzz qqq", db.tables, top_k=2)) == len(db.tables)
+
+
+def test_categorical_columns_list_every_value(db):
+    status = next(c for c in db.tables["orders"].columns if c.name == "status")
+    assert status.complete
+    assert set(status.samples) == {"delivered", "shipped", "cancelled", "processing"}
+    assert "status TEXT  -- one of" in db.tables["orders"].render()
+    name = next(c for c in db.tables["customers"].columns if c.name == "full_name")
+    assert not name.complete and len(name.samples) == 3
