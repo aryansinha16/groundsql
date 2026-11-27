@@ -1,14 +1,15 @@
 {
   "model": "llama3.2:1b",
   "cases": 15,
-  "execution_accuracy": 0.4,
-  "valid_sql_rate": 0.467,
+  "execution_accuracy": 0.333,
+  "valid_sql_rate": 0.4,
   "by_level": {
-    "easy": "4/4",
+    "easy": "3/4",
     "hard": "1/5",
     "medium": "1/6"
   },
   "repaired_and_passed": 0,
+  "skipped": [],
   "results": [
     {
       "id": "q01",
@@ -19,7 +20,7 @@
       "attempts": 1,
       "repaired": false,
       "error": null,
-      "seconds": 2.45
+      "seconds": 5.74
     },
     {
       "id": "q02",
@@ -30,18 +31,18 @@
       "attempts": 1,
       "repaired": false,
       "error": null,
-      "seconds": 2.3
+      "seconds": 2.25
     },
     {
       "id": "q03",
       "level": "easy",
       "question": "How many orders were cancelled?",
-      "passed": true,
-      "sql": "SELECT COUNT(*) \nFROM orders \nWHERE status = 'cancelled'",
+      "passed": false,
+      "sql": "SELECT COUNT(T1.order_id) AS num_orders_cancelled\nFROM orders T1\nJOIN returns T2 ON T1.order_id = T2.order_id\nWHERE T1.status = 'cancelled'",
       "attempts": 1,
       "repaired": false,
       "error": null,
-      "seconds": 2.3
+      "seconds": 2.41
     },
     {
       "id": "q04",
@@ -52,7 +53,7 @@
       "attempts": 1,
       "repaired": false,
       "error": null,
-      "seconds": 2.37
+      "seconds": 2.38
     },
     {
       "id": "q05",
@@ -63,7 +64,7 @@
       "attempts": 1,
       "repaired": false,
       "error": null,
-      "seconds": 2.48
+      "seconds": 2.5
     },
     {
       "id": "q06",
@@ -74,7 +75,7 @@
       "attempts": 1,
       "repaired": false,
       "error": "no valid query after 1 attempts",
-      "seconds": 2.59
+      "seconds": 2.57
     },
     {
       "id": "q07",
@@ -85,7 +86,7 @@
       "attempts": 1,
       "repaired": false,
       "error": "no valid query after 1 attempts",
-      "seconds": 2.45
+      "seconds": 2.47
     },
     {
       "id": "q08",
@@ -96,7 +97,7 @@
       "attempts": 1,
       "repaired": false,
       "error": "no valid query after 1 attempts",
-      "seconds": 2.3
+      "seconds": 2.32
     },
     {
       "id": "q09",
@@ -107,7 +108,7 @@
       "attempts": 1,
       "repaired": false,
       "error": "no valid query after 1 attempts",
-      "seconds": 2.57
+      "seconds": 2.55
     },
     {
       "id": "q10",
@@ -118,7 +119,7 @@
       "attempts": 1,
       "repaired": false,
       "error": "no valid query after 1 attempts",
-      "seconds": 2.46
+      "seconds": 2.44
     },
     {
       "id": "q11",
@@ -129,7 +130,7 @@
       "attempts": 1,
       "repaired": false,
       "error": "no valid query after 1 attempts",
-      "seconds": 2.68
+      "seconds": 2.66
     },
     {
       "id": "q12",
@@ -140,18 +141,18 @@
       "attempts": 1,
       "repaired": false,
       "error": "no valid query after 1 attempts",
-      "seconds": 2.64
+      "seconds": 2.57
     },
     {
       "id": "q13",
       "level": "hard",
       "question": "How many distinct customers from the United States have placed at least one order?",
       "passed": true,
-      "sql": "SELECT COUNT(DISTINCT c.customer_id)\nFROM customers c\nJOIN orders o ON c.customer_id = o.customer_id\nWHERE c.country = 'United States'\nAND o.status IN ('delivered', 'shipped')",
+      "sql": "SELECT COUNT(DISTINCT c.customer_id)\nFROM customers c\nJOIN orders o ON c.customer_id = o.customer_id\nWHERE o.status IN ('delivered', 'shipped')\nAND c.country = 'United States'",
       "attempts": 1,
       "repaired": false,
       "error": null,
-      "seconds": 2.46
+      "seconds": 2.47
     },
     {
       "id": "q14",
@@ -162,18 +163,18 @@
       "attempts": 1,
       "repaired": false,
       "error": "no valid query after 1 attempts",
-      "seconds": 2.59
+      "seconds": 2.53
     },
     {
       "id": "q15",
       "level": "hard",
       "question": "How many customers have not placed any order since 1 January 2026?",
       "passed": false,
-      "sql": "SELECT COUNT(DISTINCT c.customer_id)\nFROM customers c\nWHERE c.signup_date IS NULL AND c.full_name != 'Unknown'\nAND c.city NOT IN (\n  SELECT city FROM orders WHERE order_date >= '2026-01-01'\n)",
+      "sql": null,
       "attempts": 1,
       "repaired": false,
-      "error": null,
-      "seconds": 2.5
+      "error": "no valid query after 1 attempts",
+      "seconds": 2.39
     }
   ]
 }

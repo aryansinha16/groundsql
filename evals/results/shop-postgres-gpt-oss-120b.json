@@ -1,0 +1,180 @@
+{
+  "model": "openai/gpt-oss-120b",
+  "cases": 15,
+  "execution_accuracy": 1.0,
+  "valid_sql_rate": 1.0,
+  "by_level": {
+    "easy": "4/4",
+    "hard": "5/5",
+    "medium": "6/6"
+  },
+  "repaired_and_passed": 0,
+  "skipped": [],
+  "results": [
+    {
+      "id": "q01",
+      "level": "easy",
+      "question": "How many customers are there?",
+      "passed": true,
+      "sql": "SELECT COUNT(*) AS total_customers\nFROM customers",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 0.41
+    },
+    {
+      "id": "q02",
+      "level": "easy",
+      "question": "How many customers are based in India?",
+      "passed": true,
+      "sql": "SELECT COUNT(*) AS india_customers\nFROM customers\nWHERE country = 'India'",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 0.31
+    },
+    {
+      "id": "q03",
+      "level": "easy",
+      "question": "How many orders were cancelled?",
+      "passed": true,
+      "sql": "SELECT COUNT(*) AS cancelled_orders\nFROM orders\nWHERE status = 'cancelled'",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 0.46
+    },
+    {
+      "id": "q04",
+      "level": "easy",
+      "question": "What is the most expensive product by list price?",
+      "passed": true,
+      "sql": "SELECT\n    product_id,\n    product_name,\n    list_price\nFROM products\nORDER BY list_price DESC\nLIMIT 1",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 0.46
+    },
+    {
+      "id": "q05",
+      "level": "medium",
+      "question": "How many products are in each category?",
+      "passed": true,
+      "sql": "SELECT\n    c.category_name,\n    COUNT(p.product_id) AS product_count\nFROM\n    categories AS c\nLEFT JOIN\n    products AS p\n    ON p.category_id = c.category_id\nGROUP BY\n    c.category_name\nORDER BY\n    c.category_name",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 0.48
+    },
+    {
+      "id": "q06",
+      "level": "medium",
+      "question": "How many orders came from each sales channel?",
+      "passed": true,
+      "sql": "SELECT\n    channel,\n    COUNT(*) AS order_count\nFROM orders\nGROUP BY channel",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 0.38
+    },
+    {
+      "id": "q07",
+      "level": "medium",
+      "question": "What is the total revenue from delivered orders? Revenue is quantity times unit price.",
+      "passed": true,
+      "sql": "SELECT SUM(oi.quantity * oi.unit_price) AS total_revenue\nFROM order_items oi\nJOIN orders o ON oi.order_id = o.order_id\nWHERE o.status = 'delivered'",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 0.47
+    },
+    {
+      "id": "q08",
+      "level": "medium",
+      "question": "How many orders were placed in 2026?",
+      "passed": true,
+      "sql": "SELECT COUNT(*) AS orders_2026\nFROM orders\nWHERE order_date LIKE '2026-%'",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 0.39
+    },
+    {
+      "id": "q09",
+      "level": "medium",
+      "question": "Which return reason is the most common, and how many returns have it?",
+      "passed": true,
+      "sql": "SELECT\n    reason AS return_reason,\n    COUNT(*) AS return_count\nFROM returns\nGROUP BY reason\nORDER BY return_count DESC\nLIMIT 1",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 0.52
+    },
+    {
+      "id": "q10",
+      "level": "medium",
+      "question": "Which city has the most customers, and how many customers are there?",
+      "passed": true,
+      "sql": "SELECT\n    city,\n    COUNT(*) AS customer_count\nFROM customers\nGROUP BY city\nORDER BY customer_count DESC\nLIMIT 1",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 0.39
+    },
+    {
+      "id": "q11",
+      "level": "hard",
+      "question": "What is the total revenue per category for delivered orders? Revenue is quantity times unit price.",
+      "passed": true,
+      "sql": "SELECT\n    c.category_name,\n    SUM(oi.quantity * oi.unit_price) AS total_revenue\nFROM order_items AS oi\nJOIN orders AS o ON oi.order_id = o.order_id\nJOIN products AS p ON oi.product_id = p.product_id\nJOIN categories AS c ON p.category_id = c.category_id\nWHERE o.status = 'delivered'\nGROUP BY c.category_name\nORDER BY total_revenue DESC",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 0.88
+    },
+    {
+      "id": "q12",
+      "level": "hard",
+      "question": "Which 3 products have been returned the most times? Give their names.",
+      "passed": true,
+      "sql": "SELECT p.product_name\nFROM returns r\nJOIN products p ON r.product_id = p.product_id\nGROUP BY p.product_name\nORDER BY COUNT(*) DESC\nLIMIT 3",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 0.68
+    },
+    {
+      "id": "q13",
+      "level": "hard",
+      "question": "How many distinct customers from the United States have placed at least one order?",
+      "passed": true,
+      "sql": "SELECT COUNT(DISTINCT c.customer_id) AS us_customers_with_orders\nFROM customers c\nJOIN orders o ON o.customer_id = c.customer_id\nWHERE c.country = 'United States'",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 0.5
+    },
+    {
+      "id": "q14",
+      "level": "hard",
+      "question": "Which country generated the most revenue from delivered orders, and how much? Revenue is quantity times unit price.",
+      "passed": true,
+      "sql": "SELECT\n    c.country,\n    SUM(oi.quantity * oi.unit_price) AS total_revenue\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nJOIN order_items oi ON oi.order_id = o.order_id\nWHERE o.status = 'delivered'\nGROUP BY c.country\nORDER BY total_revenue DESC\nLIMIT 1",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 0.69
+    },
+    {
+      "id": "q15",
+      "level": "hard",
+      "question": "How many customers have not placed any order since 1 January 2026?",
+      "passed": true,
+      "sql": "SELECT COUNT(*) AS customer_count\nFROM customers c\nWHERE NOT EXISTS (\n    SELECT 1\n    FROM orders o\n    WHERE o.customer_id = c.customer_id\n      AND o.order_date >= '2026-01-01'\n)",
+      "attempts": 1,
+      "repaired": false,
+      "error": null,
+      "seconds": 0.7
+    }
+  ]
+}

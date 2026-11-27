@@ -1,14 +1,15 @@
 {
   "model": "llama3.2:1b",
   "cases": 15,
-  "execution_accuracy": 0.4,
-  "valid_sql_rate": 0.6,
+  "execution_accuracy": 0.333,
+  "valid_sql_rate": 0.533,
   "by_level": {
-    "easy": "4/4",
+    "easy": "3/4",
     "hard": "1/5",
     "medium": "1/6"
   },
   "repaired_and_passed": 0,
+  "skipped": [],
   "results": [
     {
       "id": "q01",
@@ -19,7 +20,7 @@
       "attempts": 1,
       "repaired": false,
       "error": null,
-      "seconds": 2.25
+      "seconds": 2.24
     },
     {
       "id": "q02",
@@ -30,18 +31,18 @@
       "attempts": 1,
       "repaired": false,
       "error": null,
-      "seconds": 2.31
+      "seconds": 2.24
     },
     {
       "id": "q03",
       "level": "easy",
       "question": "How many orders were cancelled?",
-      "passed": true,
-      "sql": "SELECT COUNT(*) \nFROM orders \nWHERE status = 'cancelled'",
+      "passed": false,
+      "sql": "SELECT COUNT(T1.order_id) AS num_orders_cancelled\nFROM orders T1\nJOIN returns T2 ON T1.order_id = T2.order_id\nWHERE T1.status = 'cancelled'",
       "attempts": 1,
       "repaired": false,
       "error": null,
-      "seconds": 2.29
+      "seconds": 2.42
     },
     {
       "id": "q04",
@@ -52,7 +53,7 @@
       "attempts": 1,
       "repaired": false,
       "error": null,
-      "seconds": 2.32
+      "seconds": 2.34
     },
     {
       "id": "q05",
@@ -63,7 +64,7 @@
       "attempts": 1,
       "repaired": false,
       "error": null,
-      "seconds": 2.48
+      "seconds": 2.51
     },
     {
       "id": "q06",
@@ -74,7 +75,7 @@
       "attempts": 3,
       "repaired": false,
       "error": "no valid query after 3 attempts",
-      "seconds": 7.83
+      "seconds": 7.97
     },
     {
       "id": "q07",
@@ -85,7 +86,7 @@
       "attempts": 3,
       "repaired": false,
       "error": "no valid query after 3 attempts",
-      "seconds": 7.34
+      "seconds": 7.53
     },
     {
       "id": "q08",
@@ -96,29 +97,29 @@
       "attempts": 3,
       "repaired": false,
       "error": "no valid query after 3 attempts",
-      "seconds": 7.12
+      "seconds": 7.26
     },
     {
       "id": "q09",
       "level": "medium",
       "question": "Which return reason is the most common, and how many returns have it?",
       "passed": false,
-      "sql": null,
+      "sql": "SELECT \n    r.reason,\n    COUNT(DISTINCT o.order_id) AS num_orders\nFROM \n    returns r\nJOIN \n    orders o ON r.order_id = o.order_id\nGROUP BY \n    r.reason\nORDER BY \n    num_orders DESC",
       "attempts": 3,
-      "repaired": false,
-      "error": "no valid query after 3 attempts",
-      "seconds": 7.58
+      "repaired": true,
+      "error": null,
+      "seconds": 7.84
     },
     {
       "id": "q10",
       "level": "medium",
       "question": "Which city has the most customers, and how many customers are there?",
       "passed": false,
-      "sql": "SELECT C.city, COUNT(O.order_id) AS num_orders\nFROM customers C\nJOIN orders O ON C.customer_id = O.customer_id\nGROUP BY C.city\nORDER BY num_orders DESC\nLIMIT 1",
-      "attempts": 2,
-      "repaired": true,
-      "error": null,
-      "seconds": 4.92
+      "sql": null,
+      "attempts": 3,
+      "repaired": false,
+      "error": "no valid query after 3 attempts",
+      "seconds": 7.7
     },
     {
       "id": "q11",
@@ -129,7 +130,7 @@
       "attempts": 2,
       "repaired": true,
       "error": null,
-      "seconds": 5.29
+      "seconds": 5.39
     },
     {
       "id": "q12",
@@ -140,18 +141,18 @@
       "attempts": 3,
       "repaired": false,
       "error": "no valid query after 3 attempts",
-      "seconds": 7.79
+      "seconds": 7.95
     },
     {
       "id": "q13",
       "level": "hard",
       "question": "How many distinct customers from the United States have placed at least one order?",
       "passed": true,
-      "sql": "SELECT COUNT(DISTINCT c.customer_id)\nFROM customers c\nJOIN orders o ON c.customer_id = o.customer_id\nWHERE c.country = 'United States'\nAND o.status IN ('delivered', 'shipped')",
+      "sql": "SELECT COUNT(DISTINCT c.customer_id)\nFROM customers c\nJOIN orders o ON c.customer_id = o.customer_id\nWHERE o.status IN ('delivered', 'shipped')\nAND c.country = 'United States'",
       "attempts": 1,
       "repaired": false,
       "error": null,
-      "seconds": 2.41
+      "seconds": 2.5
     },
     {
       "id": "q14",
@@ -162,18 +163,18 @@
       "attempts": 3,
       "repaired": false,
       "error": "no valid query after 3 attempts",
-      "seconds": 8.15
+      "seconds": 7.71
     },
     {
       "id": "q15",
       "level": "hard",
       "question": "How many customers have not placed any order since 1 January 2026?",
       "passed": false,
-      "sql": "SELECT COUNT(DISTINCT c.customer_id)\nFROM customers c\nWHERE c.signup_date IS NULL AND c.full_name != 'Unknown'\nAND c.city NOT IN (\n  SELECT city FROM orders WHERE order_date >= '2026-01-01'\n)",
-      "attempts": 1,
+      "sql": null,
+      "attempts": 3,
       "repaired": false,
-      "error": null,
-      "seconds": 2.46
+      "error": "no valid query after 3 attempts",
+      "seconds": 7.3
     }
   ]
 }

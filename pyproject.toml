@@ -4,29 +4,39 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "groundsql"
-version = "0.1.0"
-description = "Schema-grounded, read-only Text-to-SQL agent with a repair loop, execution-accuracy evals and an MCP server. Zero runtime dependencies."
+version = "0.2.0"
+description = "Schema-grounded, read-only Text-to-SQL agent for SQLite and PostgreSQL: repair loop, layered SQL safety, execution-accuracy evals (incl. Spider), MCP server."
 readme = "README.md"
 license = { text = "MIT" }
-authors = [{ name = "Aryan Sinha" }]
+authors = [{ name = "Aryan Sinha", email = "aryan.sinha1212@gmail.com" }]
 requires-python = ">=3.10"
 dependencies = []
-keywords = ["text-to-sql", "llm", "agents", "mcp", "sqlite", "evals"]
+keywords = ["text-to-sql", "llm", "agents", "mcp", "sqlite", "postgresql", "evals", "spider"]
 classifiers = [
+    "Development Status :: 4 - Beta",
     "Programming Language :: Python :: 3",
     "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
     "Topic :: Database",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7"]
+postgres = ["psycopg[binary]>=3.1"]
+dev = ["pytest>=7", "psycopg[binary]>=3.1"]
+
+[project.urls]
+Homepage = "https://github.com/aryansinha16/groundsql"
+Issues = "https://github.com/aryansinha16/groundsql/issues"
 
 [project.scripts]
 groundsql = "groundsql.cli:main"
 
 [tool.setuptools]
 packages = ["groundsql"]
+
+[tool.setuptools.package-data]
+groundsql = ["data/*.jsonl"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
