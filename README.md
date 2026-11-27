@@ -107,7 +107,16 @@ groundsql spider --n 100 --seed 0 --model groq:openai/gpt-oss-120b --out evals/r
 How to read this, honestly:
 
 - **The big model never needed a repair**: every first query compiled. The 79% vs 76% gap is run-to-run variation of a hosted model, not the repair loop. The repair loop earns its keep on small models: 9 of Llama 1B's 100 questions went through a repair, and 5 of those then passed.
-- **Joins are the weak spot** (27/40). Most misses are schema ambiguity rather than bad SQL. In `car_1`, for example, "model" lives in `car_names.Model` but the model picked `Make`.
+- **Joins look like the weak spot (27/40), but most of those misses are not wrong SQL.** I read all 13 by hand and checked the data:
+
+  | Why it was scored wrong | Count | Example |
+  |---|---|---|
+  | The gold answer is wrong | 2 | `flight_2`: cities are stored as `'Aberdeen '` (trailing space), so the gold `City = "Aberdeen"` returns 0 flights; the agent matched the real value |
+  | A tie under `LIMIT 1` | 3 | `orchestra`: every conductor leads exactly one orchestra, so "the conductor with the most" is any of them |
+  | A defensible reading that differs from the benchmark's | 7 | `LEFT JOIN` keeps shops with 0 employees; in `car_1`, `Model` holds the brand (`'ford'`) and `Make` holds the model (`'ford pinto'`) |
+  | A real mistake | 1 | `student_transcripts_tracking`: counted per student and semester instead of per student |
+
+  I tried prompt rules aimed at these conventions (inner joins by default, prefer the column named in the question). Accuracy stayed at 79% on this sample and on a fresh held-out sample (seed 1, 79% before and after), and the model ignored the rules. So that change was not shipped.
 - **This is a sample, not the official leaderboard.** It is 100 of 1,034 dev questions, the difficulty buckets come from the gold SQL's shape (not Spider's official hardness), and the comparison is order-insensitive, which is a little more lenient than Spider's official evaluator for `ORDER BY` questions. Run `--n 0` for the full dev set.
 
 ### Built-in eval (sample retail database)
