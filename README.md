@@ -1,8 +1,8 @@
 # groundsql
 
 [![tests](https://github.com/aryansinha16/groundsql/actions/workflows/tests.yml/badge.svg)](https://github.com/aryansinha16/groundsql/actions/workflows/tests.yml)
-[![PyPI](https://img.shields.io/pypi/v/groundsql?label=pypi&cacheSeconds=3600)](https://pypi.org/project/groundsql/)
-[![Python](https://img.shields.io/pypi/pyversions/groundsql?cacheSeconds=3600)](https://pypi.org/project/groundsql/)
+[![PyPI](https://img.shields.io/pypi/v/groundsql?label=pypi&cacheSeconds=1800)](https://pypi.org/project/groundsql/)
+[![Python](https://img.shields.io/pypi/pyversions/groundsql?cacheSeconds=1800)](https://pypi.org/project/groundsql/)
 
 **Ask a SQLite or PostgreSQL database questions in plain English, safely.** A schema-grounded Text-to-SQL agent with a repair loop, layered read-only safety, execution-accuracy evals (including the Spider benchmark), and an MCP server for Claude, Cursor or any MCP client.
 
