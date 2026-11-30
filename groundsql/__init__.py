@@ -1,6 +1,6 @@
 """groundsql: schema-grounded, read-only Text-to-SQL agent with an MCP server."""
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 from .agent import Agent, Answer, format_table  # noqa: E402
 from .db import (  # noqa: E402
