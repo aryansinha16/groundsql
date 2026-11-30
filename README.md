@@ -1,6 +1,7 @@
 # groundsql
 
 [![tests](https://github.com/aryansinha16/groundsql/actions/workflows/tests.yml/badge.svg)](https://github.com/aryansinha16/groundsql/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/groundsql)](https://pypi.org/project/groundsql/)
 
 **Ask a SQLite or PostgreSQL database questions in plain English, safely.** A schema-grounded Text-to-SQL agent with a repair loop, layered read-only safety, execution-accuracy evals (including the Spider benchmark), and an MCP server for Claude, Cursor or any MCP client.
 
@@ -47,7 +48,7 @@ On **PostgreSQL** the same four, in Postgres terms: the static check plus a bloc
 ## Quick start
 
 ```bash
-pip install -e .                         # or: pip install -e ".[postgres]"
+pip install groundsql                    # or: pip install "groundsql[postgres]"
 groundsql sample shop.db                 # deterministic 6-table retail database
 
 # any of these model specs work
