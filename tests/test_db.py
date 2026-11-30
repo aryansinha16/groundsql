@@ -70,3 +70,39 @@ def test_timeout_stops_runaway_queries(db_path):
     )
     with pytest.raises(InvalidSQL, match="timeout"):
         db.run(runaway)
+
+
+@pytest.mark.parametrize("sql, expected", [
+    ("SELECT '--x' AS a", "--x"),
+    ("SELECT '/*' || '*/' AS a", "/**/"),
+    ("SELECT 'http://x.com/a--b' AS a -- trailing comment", "http://x.com/a--b"),
+    ("SELECT 'it''s -- fine' AS a", "it's -- fine"),
+    ("SELECT /* 'not a literal */ 'ok' AS a", "ok"),
+])
+def test_comment_markers_inside_literals_are_text(db, sql, expected):
+    assert db.run(sql).rows == [(expected,)]
+
+
+@pytest.mark.parametrize("sql", [
+    "SELECT '--' ; DROP TABLE orders",
+    "SELECT 1 /* ; */ ; DELETE FROM orders",
+    r"SELECT E'\'' , 1; DELETE FROM orders --'",
+])
+def test_literal_and_comment_tricks_still_rejected(sql):
+    with pytest.raises(UnsafeSQL):
+        static_check(sql)
+
+
+def test_unterminated_literal_is_invalid():
+    with pytest.raises(InvalidSQL, match="unterminated"):
+        static_check("SELECT 'abc")
+
+
+@pytest.mark.skipif(not hasattr(sqlite3.Connection, "setlimit"), reason="needs Python 3.11+")
+def test_huge_values_are_capped(db_path):
+    db = Database(db_path, max_value_bytes=1_000_000)
+    with pytest.raises(InvalidSQL, match="too big"):
+        db.run("SELECT randomblob(100000000)")
+    with pytest.raises(InvalidSQL, match="too big"):
+        db.run("SELECT zeroblob(2000000000)")
+    assert len(db.run("SELECT randomblob(1000)").rows[0][0]) == 1000

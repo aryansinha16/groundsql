@@ -35,10 +35,10 @@ And one rule from running this kind of system for real: **the model writes SQL, 
 
 Every query passes all four:
 
-1. **Static check**: exactly one statement, starting `SELECT`/`WITH`, no write/DDL keywords outside string literals (`SELECT 'drop table'` is fine, `SELECT 1; DROP TABLE x` is not)
+1. **Static check**: exactly one statement, starting `SELECT`/`WITH`, no write/DDL keywords outside string literals (`SELECT 'drop table'` is fine, `SELECT 1; DROP TABLE x` is not). Comments and literals are parsed in one pass, so `--` inside a string is text, not a comment
 2. **Read-only connection**: `mode=ro`, so SQLite itself refuses writes
 3. **Authorizer callback**: only read actions are allowed, even if something slipped past gate 1
-4. **Compile before run**: `EXPLAIN` validates names first; execution then has a wall-clock timeout (a runaway recursive CTE is killed) and a row cap
+4. **Compile before run**: `EXPLAIN` validates names first; execution then has a wall-clock timeout (a runaway recursive CTE is killed), a row cap, and on SQLite a 10 MB cap on any single value (so `SELECT randomblob(1e9)` fails instead of allocating a gigabyte)
 
 The tests bypass gate 1 deliberately to prove gates 2 and 3 still hold.
 

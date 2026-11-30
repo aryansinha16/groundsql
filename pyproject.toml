@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "groundsql"
-version = "0.2.0"
+version = "0.2.1"
 description = "Schema-grounded, read-only Text-to-SQL agent for SQLite and PostgreSQL: repair loop, layered SQL safety, execution-accuracy evals (incl. Spider), MCP server."
 readme = "README.md"
 license = { text = "MIT" }

@@ -16,7 +16,7 @@ blocklist of side-effecting functions, a session that is read-only by default,
 every query inside a transaction that is always rolled back, and ``EXPLAIN``
 before execution.
 
-Execution is bounded by a wall-clock timeout and a row cap.
+Execution is bounded by a wall-clock timeout, a row cap and (SQLite) a per-value size cap.
 """
 
 from __future__ import annotations
@@ -47,9 +47,6 @@ _FORBIDDEN = re.compile(
     r"VACUUM|REINDEX|TRUNCATE|GRANT|REVOKE|MERGE|INTO)\b",  # REPLACE INTO is caught by INTO;
     re.IGNORECASE,                                          # replace() the function stays usable
 )
-_LITERALS = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"")
-_COMMENTS = re.compile(r"--[^\n]*|/\*.*?\*/", re.DOTALL)
-
 _ALLOWED_ACTIONS = {
     getattr(sqlite3, name)
     for name in ("SQLITE_SELECT", "SQLITE_READ", "SQLITE_FUNCTION", "SQLITE_RECURSIVE")
@@ -57,20 +54,73 @@ _ALLOWED_ACTIONS = {
 }
 
 
-def clean_sql(sql: str) -> str:
-    """Strip comments and trailing semicolons."""
-    sql = _COMMENTS.sub(" ", sql).strip()
+def _scan(sql: str) -> tuple[str, str]:
+    """One pass over the query, so comments and literals can't be confused.
+
+    Returns ``(clean, bare)``: ``clean`` has comments replaced by a space and string
+    literals untouched; ``bare`` is ``clean`` with every quoted span ('...' and "...")
+    replaced by ``''``, which is what the keyword checks look at. ``--`` or ``/*``
+    inside a literal is text, not a comment. ``E'...'`` (PostgreSQL) honours
+    backslash escapes.
+    """
+    clean: list[str] = []
+    bare: list[str] = []
+    i, n = 0, len(sql)
+    while i < n:
+        c = sql[i]
+        if sql.startswith("--", i):
+            end = sql.find("\n", i)
+            i = n if end < 0 else end
+            clean.append(" ")
+            bare.append(" ")
+        elif sql.startswith("/*", i):
+            end = sql.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+            clean.append(" ")
+            bare.append(" ")
+        elif c in "'\"":
+            backslash = (c == "'" and i > 0 and sql[i - 1] in "eE"
+                         and (i < 2 or not (sql[i - 2].isalnum() or sql[i - 2] == "_")))
+            j = i + 1
+            while True:
+                if j >= n:
+                    raise InvalidSQL("unterminated quoted string or identifier")
+                if backslash and sql[j] == "\\":
+                    j += 2
+                elif sql[j] == c:
+                    if j + 1 < n and sql[j + 1] == c:  # doubled quote is an escape
+                        j += 2
+                    else:
+                        break
+                else:
+                    j += 1
+            clean.append(sql[i:j + 1])
+            bare.append("''")
+            i = j + 1
+        else:
+            clean.append(c)
+            bare.append(c)
+            i += 1
+    return "".join(clean), "".join(bare)
+
+
+def _strip_semicolons(sql: str, bare: str) -> tuple[str, str]:
+    sql, bare = sql.strip(), bare.strip()
     while sql.endswith(";"):
-        sql = sql[:-1].rstrip()
-    return sql
+        sql, bare = sql[:-1].rstrip(), bare[:-1].rstrip()
+    return sql, bare
+
+
+def clean_sql(sql: str) -> str:
+    """Strip comments (outside string literals) and trailing semicolons."""
+    return _strip_semicolons(*_scan(sql))[0]
 
 
 def static_check(sql: str, extra: re.Pattern | None = None) -> str:
     """Reject anything but one read-only SELECT. ``extra`` adds a dialect's own blocklist."""
-    sql = clean_sql(sql)
+    sql, bare = _strip_semicolons(*_scan(sql))
     if not sql:
         raise InvalidSQL("empty query")
-    bare = _LITERALS.sub("''", sql)
     if ";" in bare:
         raise UnsafeSQL("only one statement is allowed")
     first = bare.split(None, 1)[0].upper()
@@ -128,12 +178,17 @@ class BaseDatabase:
 class SQLiteDatabase(BaseDatabase):
     dialect = "SQLite"
 
-    def __init__(self, path: str | pathlib.Path, timeout_s: float = 5.0, max_rows: int = 200):
+    def __init__(self, path: str | pathlib.Path, timeout_s: float = 5.0, max_rows: int = 200,
+                 max_value_bytes: int = 10_000_000):
         self.path = pathlib.Path(path)
         if not self.path.exists():
             raise FileNotFoundError(self.path)
         uri = f"file:{self.path.resolve().as_posix()}?mode=ro"
         self.conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
+        # Cap any single string or blob, so SELECT randomblob(1e9) can't allocate a
+        # gigabyte. Connection.setlimit needs Python 3.11+.
+        if hasattr(self.conn, "setlimit"):
+            self.conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, max_value_bytes)
         # Real-world databases (Spider among them) hold text that is not valid UTF-8.
         self.conn.text_factory = lambda b: b.decode("utf-8", errors="replace")
         self.tables: dict[str, Table] = introspect(self.conn)
@@ -153,7 +208,7 @@ class SQLiteDatabase(BaseDatabase):
         sql = static_check(sql)
         try:
             self.conn.execute("EXPLAIN " + sql)
-        except sqlite3.DatabaseError as e:
+        except sqlite3.Error as e:
             msg = str(e)
             if "not authorized" in msg:
                 raise UnsafeSQL("query tried a non-read operation") from e
@@ -168,7 +223,7 @@ class SQLiteDatabase(BaseDatabase):
         try:
             cur = self.conn.execute(sql)
             rows = cur.fetchmany(self.max_rows + 1)
-        except sqlite3.OperationalError as e:
+        except sqlite3.Error as e:  # OperationalError, DataError ('string or blob too big'), ...
             if "interrupted" in str(e):
                 raise InvalidSQL(f"query exceeded {self.timeout_s}s timeout") from e
             raise InvalidSQL(str(e)) from e
