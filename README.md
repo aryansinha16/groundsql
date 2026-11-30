@@ -1,5 +1,6 @@
 # groundsql
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/aryansinha16-groundsql-muuf7j?v=38559caf89dc2e31f7443702a9d7fb16)](https://m8ven.ai/mcp/aryansinha16-groundsql-muuf7j?s=readme)
 [![tests](https://github.com/aryansinha16/groundsql/actions/workflows/tests.yml/badge.svg)](https://github.com/aryansinha16/groundsql/actions/workflows/tests.yml)
 [![PyPI](https://img.shields.io/pypi/v/groundsql?label=pypi&cacheSeconds=1800)](https://pypi.org/project/groundsql/)
 [![Python](https://img.shields.io/pypi/pyversions/groundsql?cacheSeconds=1800)](https://pypi.org/project/groundsql/)
