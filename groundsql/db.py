@@ -61,14 +61,27 @@ def _scan(sql: str) -> tuple[str, str]:
     literals untouched; ``bare`` is ``clean`` with every quoted span ('...' and "...")
     replaced by ``''``, which is what the keyword checks look at. ``--`` or ``/*``
     inside a literal is text, not a comment. ``E'...'`` (PostgreSQL) honours
-    backslash escapes.
+    backslash escapes, and PostgreSQL dollar-quoted strings are kept intact.
     """
     clean: list[str] = []
     bare: list[str] = []
     i, n = 0, len(sql)
     while i < n:
         c = sql[i]
-        if sql.startswith("--", i):
+        if c == "$" and (i == 0 or not (sql[i - 1].isalnum() or sql[i - 1] == "_")):
+            delimiter = re.match(r"\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$", sql[i:])
+            end = sql.find(delimiter.group(), i + len(delimiter.group())) if delimiter else -1
+            if delimiter and end >= 0:
+                end += len(delimiter.group())
+                clean.append(sql[i:end])
+                bare.append("''")
+                i = end
+            else:
+                # A lone $name is also a SQLite parameter, not an unterminated quote.
+                clean.append(c)
+                bare.append(c)
+                i += 1
+        elif sql.startswith("--", i):
             end = sql.find("\n", i)
             i = n if end < 0 else end
             clean.append(" ")

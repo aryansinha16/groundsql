@@ -98,6 +98,25 @@ def test_unterminated_literal_is_invalid():
         static_check("SELECT 'abc")
 
 
+@pytest.mark.parametrize("sql", [
+    "SELECT $$a;b$$",
+    "SELECT $$it's$$",
+    "SELECT $tag$x -- y$tag$",
+])
+def test_static_check_preserves_postgres_dollar_quoted_strings(sql):
+    assert static_check(sql) == sql
+
+
+def test_dollar_quoted_string_does_not_hide_a_second_statement():
+    with pytest.raises(UnsafeSQL, match="one statement"):
+        static_check("SELECT $$safe$$; DROP TABLE orders")
+
+
+def test_dollar_without_a_closing_delimiter_is_not_a_quote():
+    # SQLite uses $name as a parameter; it is not a dollar-quoted string opener.
+    assert static_check("SELECT $name") == "SELECT $name"
+
+
 @pytest.mark.skipif(not hasattr(sqlite3.Connection, "setlimit"), reason="needs Python 3.11+")
 def test_huge_values_are_capped(db_path):
     db = Database(db_path, max_value_bytes=1_000_000)
