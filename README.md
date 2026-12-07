@@ -10,16 +10,19 @@
 
 Zero runtime dependencies for SQLite: standard library only, any LLM (Ollama, Groq, OpenAI-compatible, Anthropic) over plain HTTP. PostgreSQL adds `psycopg`.
 
-```
-$ groundsql ask --db shop.db --model ollama:llama3.2:1b "How many customers are based in India?"
-SELECT COUNT(*)
-FROM customers AS T1
-WHERE country = 'India'
+<p align="center"><img src="docs/demo.svg" alt="groundsql answering a revenue question with a three-way join, then rejecting DROP TABLE" width="820"></p>
 
-COUNT(*)
---------
-98
+Real output from `gpt-oss-120b` on the sample database ([how this was made](docs/make_demo.py)).
+
+**Try it in under a minute** (no API key needed with [Ollama](https://ollama.com)):
+
+```bash
+pip install groundsql
+groundsql sample shop.db
+groundsql ask --db shop.db --model ollama:llama3.2 "How many orders were cancelled?"
 ```
+
+Or give Claude / Cursor safe, read-only access to a database through [MCP](#mcp-server).
 
 ## Why
 
@@ -154,7 +157,7 @@ groundsql/
   evals.py       execution-accuracy scoring
   spider.py      Spider download (checksum-pinned), sampling, scoring
   sample.py      deterministic sample database, SQLite or PostgreSQL
-tests/           55 tests: safety gates, retrieval, repair loop, evals, Spider runner, MCP over a
+tests/           65 tests: safety gates, retrieval, repair loop, evals, Spider runner, MCP over a
                  real subprocess; the 15 PostgreSQL tests run against a real server in CI
 ```
 
@@ -162,6 +165,10 @@ tests/           55 tests: safety gates, retrieval, repair loop, evals, Spider r
 pip install -e ".[dev]" && pytest -q
 GROUNDSQL_TEST_PG=postgresql://postgres@localhost/postgres pytest -q   # include PostgreSQL
 ```
+
+## Contributing
+
+Issues and PRs are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Issues labelled [`good first issue`](https://github.com/aryansinha16/groundsql/labels/good%20first%20issue) are a good place to start.
 
 ## License
 

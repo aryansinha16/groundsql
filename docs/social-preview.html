@@ -1,0 +1,24 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  html,body{margin:0;width:1280px;height:640px;overflow:hidden}
+  body{background:#0d1117;color:#e6edf3;font-family:"Segoe UI",Inter,system-ui,sans-serif;
+       display:flex;flex-direction:column;justify-content:center;padding:0 90px;box-sizing:border-box}
+  h1{font-size:96px;margin:0;letter-spacing:-2px}
+  h1 span{color:#7ee787}
+  p.tag{font-size:38px;margin:18px 0 40px;color:#c9d1d9;max-width:1050px;line-height:1.25}
+  .term{font:26px Consolas,ui-monospace,monospace;background:#161b22;border:1px solid #30363d;
+        border-radius:12px;padding:22px 28px;color:#c9d1d9}
+  .ok{color:#7ee787}.bad{color:#ff7b72}.dim{color:#8b949e}
+  .pills{margin-top:36px;display:flex;gap:14px}
+  .pills span{font-size:24px;border:1px solid #30363d;border-radius:999px;padding:8px 20px;color:#8b949e}
+</style></head><body>
+  <h1>ground<span>sql</span></h1>
+  <p class="tag">Ask SQLite or PostgreSQL questions in plain English. Safely.</p>
+  <div class="term">
+    <div><span class="ok">$</span> groundsql ask --db shop.db "top 3 categories by revenue"</div>
+    <div class="dim">SELECT c.category_name, SUM(...) AS revenue ... LIMIT 3</div>
+    <div><span class="ok">$</span> groundsql sql --db shop.db "DROP TABLE orders"</div>
+    <div class="bad">rejected: only SELECT queries are allowed</div>
+  </div>
+  <div class="pills"><span>4 read-only safety gates</span><span>79% on a Spider sample</span><span>MCP server</span><span>pip install groundsql</span></div>
+</body></html>

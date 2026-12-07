@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="566" viewBox="0 0 900 566">
+<style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;opacity:0}
+@keyframes l0{0%,3.75%{opacity:0}11.88%,96%{opacity:1}100%{opacity:0}}.l0{animation:l0 16.0s linear infinite}@keyframes l1{0%,11.88%{opacity:0}17.50%,96%{opacity:1}100%{opacity:0}}.l1{animation:l1 16.0s linear infinite}@keyframes l2{0%,17.50%{opacity:0}18.25%,96%{opacity:1}100%{opacity:0}}.l2{animation:l2 16.0s linear infinite}@keyframes l3{0%,18.25%{opacity:0}19.00%,96%{opacity:1}100%{opacity:0}}.l3{animation:l3 16.0s linear infinite}@keyframes l4{0%,19.00%{opacity:0}19.75%,96%{opacity:1}100%{opacity:0}}.l4{animation:l4 16.0s linear infinite}@keyframes l5{0%,19.75%{opacity:0}20.50%,96%{opacity:1}100%{opacity:0}}.l5{animation:l5 16.0s linear infinite}@keyframes l6{0%,20.50%{opacity:0}21.25%,96%{opacity:1}100%{opacity:0}}.l6{animation:l6 16.0s linear infinite}@keyframes l7{0%,21.25%{opacity:0}22.00%,96%{opacity:1}100%{opacity:0}}.l7{animation:l7 16.0s linear infinite}@keyframes l8{0%,22.00%{opacity:0}22.75%,96%{opacity:1}100%{opacity:0}}.l8{animation:l8 16.0s linear infinite}@keyframes l9{0%,22.75%{opacity:0}23.50%,96%{opacity:1}100%{opacity:0}}.l9{animation:l9 16.0s linear infinite}@keyframes l10{0%,23.50%{opacity:0}24.25%,96%{opacity:1}100%{opacity:0}}.l10{animation:l10 16.0s linear infinite}@keyframes l11{0%,24.25%{opacity:0}25.00%,96%{opacity:1}100%{opacity:0}}.l11{animation:l11 16.0s linear infinite}@keyframes l12{0%,25.00%{opacity:0}25.75%,96%{opacity:1}100%{opacity:0}}.l12{animation:l12 16.0s linear infinite}@keyframes l13{0%,25.75%{opacity:0}26.50%,96%{opacity:1}100%{opacity:0}}.l13{animation:l13 16.0s linear infinite}@keyframes l14{0%,26.50%{opacity:0}27.25%,96%{opacity:1}100%{opacity:0}}.l14{animation:l14 16.0s linear infinite}@keyframes l15{0%,27.25%{opacity:0}28.00%,96%{opacity:1}100%{opacity:0}}.l15{animation:l15 16.0s linear infinite}@keyframes l16{0%,28.00%{opacity:0}28.75%,96%{opacity:1}100%{opacity:0}}.l16{animation:l16 16.0s linear infinite}@keyframes l17{0%,28.75%{opacity:0}29.50%,96%{opacity:1}100%{opacity:0}}.l17{animation:l17 16.0s linear infinite}@keyframes l18{0%,29.50%{opacity:0}30.25%,96%{opacity:1}100%{opacity:0}}.l18{animation:l18 16.0s linear infinite}@keyframes l19{0%,30.25%{opacity:0}31.00%,96%{opacity:1}100%{opacity:0}}.l19{animation:l19 16.0s linear infinite}@keyframes l20{0%,31.00%{opacity:0}39.13%,96%{opacity:1}100%{opacity:0}}.l20{animation:l20 16.0s linear infinite}@keyframes l21{0%,39.13%{opacity:0}43.63%,96%{opacity:1}100%{opacity:0}}.l21{animation:l21 16.0s linear infinite}</style>
+<rect width="900" height="566" rx="10" fill="#0d1117"/>
+<rect width="900" height="34" rx="10" fill="#161b22"/><rect y="24" width="900" height="10" fill="#161b22"/>
+<circle cx="20" cy="17" r="6" fill="#ff5f56"/><circle cx="40" cy="17" r="6" fill="#ffbd2e"/><circle cx="60" cy="17" r="6" fill="#27c93f"/>
+<text x="450" y="22" fill="#8b949e" text-anchor="middle" style="opacity:1;font-size:13px">groundsql</text>
+<text class="l0" x="22" y="58" fill="#e6edf3"><tspan fill="#7ee787">$ </tspan>groundsql ask --db shop.db --model groq:openai/gpt-oss-120b \</text>
+<text class="l1" x="22" y="80" fill="#e6edf3">    &quot;Which 3 categories made the most revenue from delivered orders?&quot;</text>
+<text class="l2" x="22" y="102" fill="#79c0ff">SELECT</text>
+<text class="l3" x="22" y="124" fill="#79c0ff">    c.category_name,</text>
+<text class="l4" x="22" y="146" fill="#79c0ff">    SUM(oi.quantity * oi.unit_price) AS revenue</text>
+<text class="l5" x="22" y="168" fill="#79c0ff">FROM orders o</text>
+<text class="l6" x="22" y="190" fill="#79c0ff">JOIN order_items oi ON o.order_id = oi.order_id</text>
+<text class="l7" x="22" y="212" fill="#79c0ff">JOIN products p ON oi.product_id = p.product_id</text>
+<text class="l8" x="22" y="234" fill="#79c0ff">JOIN categories c ON p.category_id = c.category_id</text>
+<text class="l9" x="22" y="256" fill="#79c0ff">WHERE o.status = &#x27;delivered&#x27;</text>
+<text class="l10" x="22" y="278" fill="#79c0ff">GROUP BY c.category_id, c.category_name</text>
+<text class="l11" x="22" y="300" fill="#79c0ff">ORDER BY revenue DESC</text>
+<text class="l12" x="22" y="322" fill="#79c0ff">LIMIT 3</text>
+<text class="l13" x="22" y="344" fill="#e6edf3"></text>
+<text class="l14" x="22" y="366" fill="#e6edf3">category_name  revenue</text>
+<text class="l15" x="22" y="388" fill="#e6edf3">-------------  ---------</text>
+<text class="l16" x="22" y="410" fill="#e6edf3">Footwear       97,438.48</text>
+<text class="l17" x="22" y="432" fill="#e6edf3">Electronics    67,793.77</text>
+<text class="l18" x="22" y="454" fill="#e6edf3">Equipment      56,034.47</text>
+<text class="l19" x="22" y="476" fill="#e6edf3"></text>
+<text class="l20" x="22" y="498" fill="#e6edf3"><tspan fill="#7ee787">$ </tspan>groundsql sql --db shop.db &quot;DROP TABLE orders&quot;</text>
+<text class="l21" x="22" y="520" fill="#ff7b72">rejected: only SELECT queries are allowed, got DROP</text>
+</svg>
