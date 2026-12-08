@@ -39,11 +39,33 @@ def _ident(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
+def _enforce_value_limit(rows: list, max_value_bytes: int) -> None:
+    """Raise InvalidSQL if any single fetched value exceeds the byte cap.
+
+    Mirrors SQLite's SQLITE_LIMIT_LENGTH: text is measured in UTF-8 bytes and
+    bytea in raw bytes, so SELECT repeat('x', 500000000) fails cleanly instead
+    of handing a huge value to the caller.
+    """
+    for row in rows:
+        for value in row:
+            if isinstance(value, str):
+                size = len(value.encode("utf-8"))
+            elif isinstance(value, (bytes, bytearray, memoryview)):
+                size = len(value)
+            else:
+                continue
+            if size > max_value_bytes:
+                raise InvalidSQL(
+                    f"value of {size} bytes exceeds max_value_bytes={max_value_bytes}"
+                )
+
+
 class PostgresDatabase(BaseDatabase):
     dialect = "PostgreSQL"
 
     def __init__(self, url: str, schema: str = "public", timeout_s: float = 5.0,
-                 max_rows: int = 200, sample_values: int = 3):
+                 max_rows: int = 200, sample_values: int = 3,
+                 max_value_bytes: int = 10_000_000):
         try:
             import psycopg
         except ImportError as e:  # pragma: no cover - exercised only without the extra
@@ -53,6 +75,7 @@ class PostgresDatabase(BaseDatabase):
         self.schema = schema
         self.timeout_s = timeout_s
         self.max_rows = max_rows
+        self.max_value_bytes = max_value_bytes
         self.conn = psycopg.connect(url, options="-c default_transaction_read_only=on")
         with self.conn.cursor() as cur:
             # Unqualified names in the model's SQL resolve to this schema.
@@ -133,6 +156,7 @@ class PostgresDatabase(BaseDatabase):
                 if not fetch:
                     return None, None
                 rows = cur.fetchmany(self.max_rows + 1)
+                _enforce_value_limit(rows, self.max_value_bytes)
                 return [d.name for d in cur.description or []], rows
         except errors.QueryCanceled as e:
             raise InvalidSQL(f"query exceeded {self.timeout_s}s timeout") from e
