@@ -96,3 +96,16 @@ def test_prompt_names_the_dialect(pg):
 
     Agent(pg, Spy(["```sql\nSELECT 1\n```"])).ask("anything")
     assert "ONE PostgreSQL query" in seen["system"]
+
+
+def test_oversized_value_is_rejected():
+    db = open_database(URL, timeout_s=0.5, max_value_bytes=1_000)
+    try:
+        assert db.run("SELECT repeat('x', 1000)").rows == [("x" * 1000,)]
+        with pytest.raises(InvalidSQL, match="max_value_bytes"):
+            db.run("SELECT repeat('x', 1001)")
+        with pytest.raises(InvalidSQL, match="max_value_bytes"):
+            db.run("SELECT decode(repeat('00', 1001), 'hex')")
+        assert db.run("SELECT 1").rows == [(1,)]  # connection usable afterwards
+    finally:
+        db.close()
